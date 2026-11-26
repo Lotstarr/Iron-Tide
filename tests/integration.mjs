@@ -50,3 +50,14 @@ for(let opponent=1;opponent<4;opponent++)for(const cell of compactShips.flatMap(
 const end=(await api({action:'state',...seats[0]})).game;assert.equal(end.phase,'finished');assert.equal(end.winner,0);assert.ok(end.boards[1].cleared.every(c=>c<25));
 for(const seat of seats)await api({action:'rematch',...seat});assert.equal((await api({action:'state',...seats[0]})).game.boardSize,5);
 console.log('PASS: four independent API seats complete a compact FFA match and rematch.');
+for(const capacity of [3,4]){
+ const created=await api({action:'create',mode:'ffa',capacity,name:'Three-player host'});const auth=[{code:created.game.code,token:created.token}];
+ for(let i=1;i<3;i++){const joined=await api({action:'join',code:created.game.code,name:'Three-player '+i});auth.push({code:created.game.code,token:joined.token});}
+ await api({action:'ready',...auth[0],ships:compactShips});await api({action:'startThree',...auth[0]},400);await api({action:'ready',...auth[1],ships:compactShips});let started=await api({action:'ready',...auth[2],ships:compactShips});
+ if(capacity===4){assert.equal(started.game.phase,'placement');await api({action:'startThree',...auth[1]},400);started=await api({action:'startThree',...auth[0]});}
+ assert.equal(started.game.phase,'battle');assert.equal(started.game.capacity,3);assert.equal(started.game.boards.length,3);assert.equal(started.game.boardSize,5);await api({action:'join',code:created.game.code,name:'Late fourth'},409);
+ for(let target=1;target<3;target++)for(const cell of compactShips.flatMap(s=>s.cells))await api({action:'fire',...auth[0],cell,targetPlayer:target});
+ for(const seat of auth)await api({action:'rematch',...seat});const rematch=(await api({action:'state',...auth[0]})).game;assert.equal(rematch.capacity,3);assert.equal(rematch.phase,'placement');
+}
+await api({action:'create',mode:'teams',capacity:3,name:'Invalid team'},400);await api({action:'create',mode:'duel',capacity:3,name:'Invalid duel'},400);
+console.log('PASS: three-seat creation and four-to-three host start, full matches, rematches, late joins and mode guards.');

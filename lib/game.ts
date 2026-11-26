@@ -91,7 +91,11 @@ export function coordinate(cell: number, size = 10) { return `${'ABCDEFGHIJ'[Mat
 export function act(game: Game, me: number, action: string, data: { ships?: unknown; cell?: unknown; targetPlayer?: unknown; team?: unknown; from?: unknown; to?: unknown }, now = Date.now()) {
   const player = game.players[me];
   if (!player) throw new GameError('Rejoin this room to play.', 401);
-  if (action === 'swapTeams') {
+  if (action === 'startThree') {
+    if (me !== 0 || game.mode !== 'ffa' || game.phase !== 'placement' || game.players.length !== 3 || !game.players.every(p => p.ready)) throw new GameError('The host can start with three once all three fleets are locked.');
+    game.capacity = 3; game.phase = 'battle'; game.turn = (game.round - 1) % 3; game.turnStartedAt = now;
+    game.lastMove = 'Three fleets ready. Battle stations!'; recordEvent(game, 'setup', game.lastMove, now);
+  } else if (action === 'swapTeams') {
     if (me !== 0 || game.mode !== 'teams' || game.phase !== 'placement') throw new GameError('Only the room creator can swap teams before the battle.');
     if (game.players.some(p => p.ready)) throw new GameError('Teams are locked once any captain locks their fleet.');
     const { from, to } = data;
@@ -170,7 +174,7 @@ export function view(game: Game, me: number, revision: number, now = Date.now())
   const enemyIndex = game.players.findIndex((_, i) => i !== me && (game.mode !== 'teams' || teamOf(game, i) !== teamOf(game, me)));
   const board = boards[enemyIndex];
   return {
-    code: game.code, boardSize: boardSize(game), mode: game.mode ?? ((game.capacity ?? 2) === 4 ? 'ffa' : 'duel'), winnerTeam: game.winnerTeam ?? null, skipIn: Math.ceil(skipWait(game, now) / 1000), skipAvailable: game.mode !== 'solo' && game.phase === 'battle' && game.turn !== me && !eliminated(game, me) && skipWait(game, now) === 0, capacity: game.capacity ?? 2, boards: boards.map((board, i) => i === me ? { ...board, ships: [], sunkShips: [] } : board), phase: game.phase, turn: game.turn, winner: game.winner, round: game.round,
+    code: game.code, boardSize: boardSize(game), mode: game.mode ?? ((game.capacity ?? 2) >= 3 ? 'ffa' : 'duel'), winnerTeam: game.winnerTeam ?? null, skipIn: Math.ceil(skipWait(game, now) / 1000), skipAvailable: game.mode !== 'solo' && game.phase === 'battle' && game.turn !== me && !eliminated(game, me) && skipWait(game, now) === 0, capacity: game.capacity ?? 2, boards: boards.map((board, i) => i === me ? { ...board, ships: [], sunkShips: [] } : board), phase: game.phase, turn: game.turn, winner: game.winner, round: game.round,
     lastMove: game.lastMove, lastShot: game.lastShot ?? null, history: game.history ?? [], me, revision, fleet: roomFleet(game),
     players: game.players.map((p, i) => ({ name: p.name, bot: p.bot ?? null, team: game.mode === 'teams' ? teamOf(game, i) : null, online: Boolean(p.bot) || now - (p.lastSeen ?? 0) < OFFLINE_AFTER, ready: p.ready, rematch: p.rematch, eliminated: eliminated(game, i),
       hits: p.shots.filter(s => s.hit).length, sunk: p.shots.filter(s => s.sunk !== null).map(s => s.sunk!) })),

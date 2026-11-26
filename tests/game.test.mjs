@@ -192,3 +192,12 @@ void test('compact FFA uses 25 cells, legal spaced fleets, correct coordinates, 
  for(let i=0;i<4;i++)act(g,i,'rematch',{});assert.equal(g.boardSize,5);assert.equal(g.phase,'placement');
  assert.equal(view(game(),0,0).boardSize,10);
 });
+void test('host can start with three locked fleets, enforcing mode, phase and readiness',async()=>{
+ const {FFA_FLEET}=await import('../lib/game.ts');const g={...game(),capacity:4,mode:'ffa',boardSize:5,fleet:FFA_FLEET,players:Array.from({length:3},(_,i)=>makePlayer('P'+i,'s'+i))};
+ const ships=[{cells:[0,1,2]},{cells:[10,11]},{cells:[20,21]}];
+ act(g,0,'ready',{ships});act(g,1,'ready',{ships});assert.throws(()=>act(g,0,'startThree',{}));act(g,2,'ready',{ships});assert.equal(g.phase,'placement');assert.throws(()=>act(g,1,'startThree',{}));
+ act(g,0,'startThree',{});assert.equal(g.capacity,3);assert.equal(g.phase,'battle');assert.throws(()=>act(g,0,'startThree',{}));
+ for(let target=1;target<3;target++)for(const cell of ships.flatMap(s=>s.cells))act(g,0,'fire',{cell,targetPlayer:target});assert.equal(g.winner,0);
+ act(g,0,'rematch',{});act(g,1,'rematch',{});assert.equal(g.phase,'finished');act(g,2,'rematch',{});assert.equal(g.phase,'placement');assert.equal(g.capacity,3);
+ for(let i=0;i<3;i++)act(g,i,'ready',{ships});assert.equal(g.phase,'battle');assert.equal(g.turn,1);
+});

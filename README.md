@@ -115,3 +115,6 @@ New four-player free-for-all rooms use 5 × 5 boards (A–E, 1–5) and a fixed 
 
 ## Free-for-all field view
 During battle and results, free-for-all displays one contiguous field with four color-coded quadrants (100 cells total for compact rooms). A matching two-by-two player key identifies each quadrant. Click an enemy square to select both that fleet and coordinate; confirm with the single shared named fire button. Repeated board cards, axes and captain panels are removed from this view. Eliminated fleets remain visible but cannot be targeted. Hidden ships stay concealed until sunk or the battle ends. Team, duel and placement screens retain their existing layout.
+
+## Three-player free-for-all
+Choose 3 or 4 seats when creating a free-for-all room. Three-seat rooms start when all three fleets lock. In a four-seat room, the host can also choose Start with 3 players after three captains join and lock; this closes the fourth seat and keeps three-player rematches. The three-player field uses three adjacent color-coded 5×5 areas without an empty fourth quadrant.
