@@ -176,3 +176,19 @@ void test('solo computer completes a legal match and is ready for an immediate r
   act(g,0,'ready',{ships:fleet(0)},now);assert.equal(g.turn,1);assert.equal(advanceBot(g,now),false);assert.equal(advanceBot(g,now+1000),true);
  }
 });
+void test('compact FFA uses 25 cells, legal spaced fleets, correct coordinates, shared sinking and rematch',async()=>{
+ const {FFA_FLEET,coordinate,surroundingCells}=await import('../lib/game.ts');
+ for(let i=0;i<500;i++)assert.equal(validFleet(randomFleet(FFA_FLEET,5),FFA_FLEET,5),true);
+ const original=Math.random;try{Math.random=()=>0;assert.equal(validFleet(randomFleet(FFA_FLEET,5),FFA_FLEET,5),true);}finally{Math.random=original;}
+ assert.equal(coordinate(24,5),'E5');assert.deepEqual(surroundingCells([24],5).sort((a,b)=>a-b),[18,19,23,24]);
+ const g={...game(),mode:'ffa',capacity:4,boardSize:5,fleet:FFA_FLEET,players:Array.from({length:4},(_,i)=>makePlayer('P'+i,'s'+i))};
+ const ships=[{cells:[0,1,2]},{cells:[10,11]},{cells:[20,21]}];
+ assert.equal(validFleet([{cells:[3,4,5]},...ships.slice(1)],FFA_FLEET,5),false);
+ assert.equal(validFleet([{cells:[0,1,2]},{cells:[6,7]},{cells:[20,21]}],FFA_FLEET,5),false);
+ for(let i=0;i<4;i++)act(g,i,'ready',{ships});
+ assert.equal(view(g,0,0).boardSize,5);assert.throws(()=>act(g,0,'fire',{cell:25,targetPlayer:1}));
+ for(let target=1;target<4;target++)for(const cell of ships.flatMap(s=>s.cells))act(g,0,'fire',{cell,targetPlayer:target});
+ assert.equal(g.winner,0);assert.equal(g.phase,'finished');assert.ok(view(g,0,0).boards[1].cleared.every(c=>c<25));
+ for(let i=0;i<4;i++)act(g,i,'rematch',{});assert.equal(g.boardSize,5);assert.equal(g.phase,'placement');
+ assert.equal(view(game(),0,0).boardSize,10);
+});

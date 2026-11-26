@@ -39,3 +39,14 @@ await api({action:'rematch',...authA}); const reset=await api({action:'rematch',
 assert.equal(reset.game.round,2); assert.equal(reset.game.phase,'placement'); assert.deepEqual(reset.game.ships,[]);
 await api({action:'ready',...authA,ships:fleet(0)}); const next=await api({action:'ready',...authB,ships:fleet(50)}); assert.equal(next.game.turn,1);
 console.log(`PASS: ${count} requests; two independent player sessions, privacy, simultaneous shots, full match, refresh, and rematch.`);
+const ffa=await api({action:'create',name:'Compact A',mode:'ffa',capacity:4,quantities:[1,1,1,1,1]});
+assert.equal(ffa.game.boardSize,5);assert.deepEqual(ffa.game.fleet.map(b=>b.size),[3,2,2]);
+const seats=[{code:ffa.game.code,token:ffa.token}];
+for(let i=1;i<4;i++){const joined=await api({action:'join',code:ffa.game.code,name:'Compact '+i});assert.equal(joined.game.boardSize,5);seats.push({code:ffa.game.code,token:joined.token});}
+const compactShips=[{cells:[0,1,2]},{cells:[10,11]},{cells:[20,21]}];
+for(const seat of seats)await api({action:'ready',...seat,ships:compactShips});
+await api({action:'fire',...seats[0],cell:25,targetPlayer:1},400);
+for(let opponent=1;opponent<4;opponent++)for(const cell of compactShips.flatMap(s=>s.cells))await api({action:'fire',...seats[0],cell,targetPlayer:opponent});
+const end=(await api({action:'state',...seats[0]})).game;assert.equal(end.phase,'finished');assert.equal(end.winner,0);assert.ok(end.boards[1].cleared.every(c=>c<25));
+for(const seat of seats)await api({action:'rematch',...seat});assert.equal((await api({action:'state',...seats[0]})).game.boardSize,5);
+console.log('PASS: four independent API seats complete a compact FFA match and rematch.');

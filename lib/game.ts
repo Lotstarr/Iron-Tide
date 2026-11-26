@@ -4,6 +4,8 @@ export const FLEET = [
 ];
 export type FleetBoat = { name: string; size: number; kind: number };
 export const CLASSIC_FLEET: FleetBoat[] = FLEET.map((boat, kind) => ({ ...boat, kind }));
+export const FFA_FLEET: FleetBoat[] = [{ name: 'Cruiser', size: 3, kind: 2 }, { name: 'Patrol boat 1', size: 2, kind: 4 }, { name: 'Patrol boat 2', size: 2, kind: 4 }];
+export function boardSize(game: Game) { return game.boardSize ?? 10; }
 export const QUICK_QUANTITIES = [0, 1, 0, 1, 1];
 export function fleetFromQuantities(value: unknown): FleetBoat[] {
   if (!Array.isArray(value) || value.length !== 5 || value.some(count => !Number.isInteger(count) || count < 0 || count > 3)) throw new GameError('Choose between 0 and 3 of each boat.');
@@ -18,11 +20,11 @@ export type ShotResult = { by: number; cell: number; hit: boolean; sunk: number 
 export type Player = { name: string; secret: string; ships: Ship[]; ready: boolean; shots: Shot[]; rematch: boolean; team?: number; lastSeen?: number; bot?: 'easy' | 'tactical' };
 export type BattleEvent = { id: number; round: number; at: number; kind: 'hit' | 'miss' | 'sunk' | 'elimination' | 'victory' | 'skip' | 'setup'; text: string };
 export type Game = {
-  code: string; capacity?: number; mode?: 'duel' | 'ffa' | 'teams' | 'solo'; winnerTeam?: number | null; turnStartedAt?: number; botNextAt?: number; fleet?: FleetBoat[]; players: Player[]; phase: 'placement' | 'battle' | 'finished';
+  code: string; boardSize?: 5 | 10; capacity?: number; mode?: 'duel' | 'ffa' | 'teams' | 'solo'; winnerTeam?: number | null; turnStartedAt?: number; botNextAt?: number; fleet?: FleetBoat[]; players: Player[]; phase: 'placement' | 'battle' | 'finished';
   turn: number; winner: number | null; round: number; lastMove: string; lastShot?: ShotResult | null; history?: BattleEvent[];
 };
 export type View = {
-  code: string; mode: 'duel' | 'ffa' | 'teams' | 'solo'; winnerTeam: number | null; skipAvailable: boolean; skipIn: number; capacity: number; boards: TargetBoard[]; phase: Game['phase']; turn: number; winner: number | null; round: number;
+  code: string; boardSize: number; mode: 'duel' | 'ffa' | 'teams' | 'solo'; winnerTeam: number | null; skipAvailable: boolean; skipIn: number; capacity: number; boards: TargetBoard[]; phase: Game['phase']; turn: number; winner: number | null; round: number;
   lastMove: string; lastShot: ShotResult | null; history: BattleEvent[]; me: number; revision: number; fleet: FleetBoat[];
   players: { name: string; ready: boolean; rematch: boolean; team: number | null; bot: 'easy' | 'tactical' | null; online: boolean; eliminated: boolean; hits: number; sunk: number[] }[];
   ships: Ship[]; shots: Shot[]; incoming: Shot[]; enemyShips: Ship[]; enemySunkShips: Ship[]; cleared: number[]; incomingCleared: number[];
@@ -52,40 +54,40 @@ export class GameError extends Error {
   status: number;
   constructor(message: string, status = 400) { super(message); this.status = status; }
 }
-export function surroundingCells(cells: number[]): number[] {
+export function surroundingCells(cells: number[], size = 10): number[] {
   const area = new Set<number>();
   for (const cell of cells) {
-    const row = Math.floor(cell / 10), col = cell % 10;
+    const row = Math.floor(cell / size), col = cell % size;
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       const r = row + dr, c = col + dc;
-      if (r >= 0 && r < 10 && c >= 0 && c < 10) area.add(r * 10 + c);
+      if (r >= 0 && r < size && c >= 0 && c < size) area.add(r * size + c);
     }
   }
   return [...area];
 }
-export function clearedWater(player: Player, enemy?: Player): number[] {
+export function clearedWater(player: Player, enemy?: Player, size = 10): number[] {
   if (!enemy) return [];
   const occupied = new Set(enemy.ships.flatMap(ship => ship.cells));
-  return [...new Set(player.shots.filter(shot => shot.sunk !== null).flatMap(shot => surroundingCells(enemy.ships[shot.sunk!].cells)))].filter(cell => !occupied.has(cell));
+  return [...new Set(player.shots.filter(shot => shot.sunk !== null).flatMap(shot => surroundingCells(enemy.ships[shot.sunk!].cells, size)))].filter(cell => !occupied.has(cell));
 }
-export function validFleet(value: unknown, fleet: FleetBoat[] = CLASSIC_FLEET): value is Ship[] {
+export function validFleet(value: unknown, fleet: FleetBoat[] = CLASSIC_FLEET, size = 10): value is Ship[] {
   if (!Array.isArray(value) || value.length !== fleet.length) return false;
   const used = new Set<number>();
   return value.every((ship, index) => {
     if (!ship || !Array.isArray(ship.cells) || ship.cells.length !== fleet[index].size) return false;
     const cells = [...ship.cells].sort((a, b) => a - b);
-    if (cells.some(cell => !Number.isInteger(cell) || cell < 0 || cell >= 100 || used.has(cell))) return false;
+    if (cells.some(cell => !Number.isInteger(cell) || cell < 0 || cell >= size * size || used.has(cell))) return false;
     if (new Set(cells).size !== cells.length) return false;
-    const horizontal = cells.every((cell, i) => cell === cells[0] + i && Math.floor(cell / 10) === Math.floor(cells[0] / 10));
-    const vertical = cells.every((cell, i) => cell === cells[0] + i * 10);
+    const horizontal = cells.every((cell, i) => cell === cells[0] + i && Math.floor(cell / size) === Math.floor(cells[0] / size));
+    const vertical = cells.every((cell, i) => cell === cells[0] + i * size);
     if (!horizontal && !vertical) return false;
-    surroundingCells(cells).forEach(cell => used.add(cell)); return true;
+    surroundingCells(cells, size).forEach(cell => used.add(cell)); return true;
   });
 }
 export function makePlayer(name: string, secret: string): Player {
   return { name, secret, ships: [], ready: false, shots: [], rematch: false };
 }
-export function coordinate(cell: number) { return `${'ABCDEFGHIJ'[Math.floor(cell / 10)]}${cell % 10 + 1}`; }
+export function coordinate(cell: number, size = 10) { return `${'ABCDEFGHIJ'[Math.floor(cell / size)]}${cell % size + 1}`; }
 export function act(game: Game, me: number, action: string, data: { ships?: unknown; cell?: unknown; targetPlayer?: unknown; team?: unknown; from?: unknown; to?: unknown }, now = Date.now()) {
   const player = game.players[me];
   if (!player) throw new GameError('Rejoin this room to play.', 401);
@@ -113,7 +115,7 @@ export function act(game: Game, me: number, action: string, data: { ships?: unkn
     game.lastMove = `${game.players[skipped].name} was offline. Turn passes to ${game.players[next].name}; their fleet remains in play.`; recordEvent(game, 'skip', game.lastMove, now);
   } else if (action === 'ready') {
     if (game.phase !== 'placement' || player.ready) throw new GameError('Your fleet is already locked in.');
-    if (!validFleet(data.ships, roomFleet(game))) throw new GameError(`Place all ${roomFleet(game).length} ships in straight lines with a one-square gap, including diagonally.`);
+    if (!validFleet(data.ships, roomFleet(game), boardSize(game))) throw new GameError(`Place all ${roomFleet(game).length} ships in straight lines with a one-square gap, including diagonally.`);
     if (game.mode === 'teams' && game.players.length === 4 && game.players.filter((_, i) => teamOf(game, i) === 0).length !== 2) throw new GameError('Each team needs two captains before locking in.');
     player.ships = data.ships.map(ship => ({ cells: [...ship.cells] })); player.ready = true;
     if (game.players.length === (game.capacity ?? 2) && game.players.every(p => p.ready)) {
@@ -123,7 +125,7 @@ export function act(game: Game, me: number, action: string, data: { ships?: unkn
     if (game.phase !== 'battle') throw new GameError('The battle has not started or is already over.');
     if (game.turn !== me) throw new GameError('Wait for your turn.');
     const cell = data.cell;
-    if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0 || cell >= 100) throw new GameError('Choose a square on the board.');
+    if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0 || cell >= boardSize(game) ** 2) throw new GameError('Choose a square on the board.');
     const target = data.targetPlayer ?? (game.players.length === 2 ? 1 - me : undefined);
     if (typeof target !== 'number' || !Number.isInteger(target) || target === me || !game.players[target]) throw new GameError('Choose an opposing captain.');
     if (game.mode === 'teams' && teamOf(game, target) === teamOf(game, me)) throw new GameError('Choose an enemy fleet. Friendly fire is disabled.');
@@ -131,14 +133,14 @@ export function act(game: Game, me: number, action: string, data: { ships?: unkn
     const shots = attacksOn(game, target);
     if (shots.some(shot => shot.cell === cell)) throw new GameError('That square has already been targeted.');
     const enemy = game.players[target];
-    if (clearedWater({ ...player, shots }, enemy).includes(cell)) throw new GameError('That water is already cleared around a sunk ship. Choose another square.');
+    if (clearedWater({ ...player, shots }, enemy, boardSize(game)).includes(cell)) throw new GameError('That water is already cleared around a sunk ship. Choose another square.');
     const shipIndex = enemy.ships.findIndex(ship => ship.cells.includes(cell));
     const hit = shipIndex !== -1;
     const struck = new Set([...shots.filter(shot => shot.hit).map(shot => shot.cell), cell]);
     const sunk = hit && enemy.ships[shipIndex].cells.every(c => struck.has(c)) ? shipIndex : null;
     player.shots.push({ cell, hit, sunk, target });
     game.lastShot = { by: me, target, cell, hit, sunk };
-    game.lastMove = `${player.name} fired at ${enemy.name}’s ${coordinate(cell)}: ${sunk !== null ? `${roomFleet(game)[sunk].name} sunk!` : hit ? 'hit!' : 'miss.'}`;
+    game.lastMove = `${player.name} fired at ${enemy.name}’s ${coordinate(cell, boardSize(game))}: ${sunk !== null ? `${roomFleet(game)[sunk].name} sunk!` : hit ? 'hit!' : 'miss.'}`;
     recordEvent(game, sunk !== null ? 'sunk' : hit ? 'hit' : 'miss', game.lastMove, now);
     if (eliminated(game, target)) recordEvent(game, 'elimination', `${enemy.name}’s entire fleet was eliminated.`, now);
     const survivors = game.players.map((_, i) => i).filter(i => !eliminated(game, i));
@@ -162,13 +164,13 @@ export function view(game: Game, me: number, revision: number, now = Date.now())
   const mine = game.players[me];
   const boards: TargetBoard[] = game.players.map((enemy, target) => {
     const shots = attacksOn(game, target);
-    return { shots, ships: game.phase === 'finished' ? enemy.ships : [], cleared: clearedWater({ ...mine, shots }, enemy),
+    return { shots, ships: game.phase === 'finished' ? enemy.ships : [], cleared: clearedWater({ ...mine, shots }, enemy, boardSize(game)),
       sunkShips: shots.some(shot => shot.sunk !== null) ? enemy.ships.map((ship, i) => shots.some(shot => shot.sunk === i) ? ship : { cells: [] }) : [] };
   });
   const enemyIndex = game.players.findIndex((_, i) => i !== me && (game.mode !== 'teams' || teamOf(game, i) !== teamOf(game, me)));
   const board = boards[enemyIndex];
   return {
-    code: game.code, mode: game.mode ?? ((game.capacity ?? 2) === 4 ? 'ffa' : 'duel'), winnerTeam: game.winnerTeam ?? null, skipIn: Math.ceil(skipWait(game, now) / 1000), skipAvailable: game.mode !== 'solo' && game.phase === 'battle' && game.turn !== me && !eliminated(game, me) && skipWait(game, now) === 0, capacity: game.capacity ?? 2, boards: boards.map((board, i) => i === me ? { ...board, ships: [], sunkShips: [] } : board), phase: game.phase, turn: game.turn, winner: game.winner, round: game.round,
+    code: game.code, boardSize: boardSize(game), mode: game.mode ?? ((game.capacity ?? 2) === 4 ? 'ffa' : 'duel'), winnerTeam: game.winnerTeam ?? null, skipIn: Math.ceil(skipWait(game, now) / 1000), skipAvailable: game.mode !== 'solo' && game.phase === 'battle' && game.turn !== me && !eliminated(game, me) && skipWait(game, now) === 0, capacity: game.capacity ?? 2, boards: boards.map((board, i) => i === me ? { ...board, ships: [], sunkShips: [] } : board), phase: game.phase, turn: game.turn, winner: game.winner, round: game.round,
     lastMove: game.lastMove, lastShot: game.lastShot ?? null, history: game.history ?? [], me, revision, fleet: roomFleet(game),
     players: game.players.map((p, i) => ({ name: p.name, bot: p.bot ?? null, team: game.mode === 'teams' ? teamOf(game, i) : null, online: Boolean(p.bot) || now - (p.lastSeen ?? 0) < OFFLINE_AFTER, ready: p.ready, rematch: p.rematch, eliminated: eliminated(game, i),
       hits: p.shots.filter(s => s.hit).length, sunk: p.shots.filter(s => s.sunk !== null).map(s => s.sunk!) })),
@@ -197,17 +199,17 @@ export function advanceBot(game: Game, now = Date.now(), random = Math.random): 
   game.botNextAt = now + 900;
   return true;
 }
-export function randomFleet(fleet: FleetBoat[] = CLASSIC_FLEET): Ship[] {
+export function randomFleet(fleet: FleetBoat[] = CLASSIC_FLEET, boardLength = 10): Ship[] {
   for (let attempt = 0; attempt < 30; attempt++) {
     const used = new Set<number>(); const ships: Ship[] = [];
     for (const { size } of fleet) {
       let placed = false;
       for (let retry = 0; retry < 100; retry++) {
         const vertical = Math.random() < .5;
-        const row = Math.floor(Math.random() * (vertical ? 11 - size : 10));
-        const col = Math.floor(Math.random() * (vertical ? 10 : 11 - size));
-        const cells = Array.from({ length: size }, (_, i) => row * 10 + col + i * (vertical ? 10 : 1));
-        if (cells.every(c => !used.has(c))) { surroundingCells(cells).forEach(c => used.add(c)); ships.push({ cells }); placed = true; break; }
+        const row = Math.floor(Math.random() * (vertical ? boardLength + 1 - size : boardLength));
+        const col = Math.floor(Math.random() * (vertical ? boardLength : boardLength + 1 - size));
+        const cells = Array.from({ length: size }, (_, i) => row * boardLength + col + i * (vertical ? boardLength : 1));
+        if (cells.every(c => !used.has(c))) { surroundingCells(cells, boardLength).forEach(c => used.add(c)); ships.push({ cells }); placed = true; break; }
       }
       if (!placed) break;
     }
@@ -218,11 +220,11 @@ export function randomFleet(fleet: FleetBoat[] = CLASSIC_FLEET): Ship[] {
   const result: Ship[] = fleet.map(() => ({ cells: [] })); let row = 0;
   while (remaining.length) {
     const first = remaining.shift()!;
-    result[first.index] = { cells: Array.from({ length: first.size }, (_, col) => row * 10 + col) };
-    const partnerIndex = remaining.findLastIndex(boat => first.size + 1 + boat.size <= 10);
+    result[first.index] = { cells: Array.from({ length: first.size }, (_, col) => row * boardLength + col) };
+    const partnerIndex = remaining.findLastIndex(boat => first.size + 1 + boat.size <= boardLength);
     if (partnerIndex >= 0) {
       const partner = remaining.splice(partnerIndex, 1)[0];
-      result[partner.index] = { cells: Array.from({ length: partner.size }, (_, col) => row * 10 + first.size + 1 + col) };
+      result[partner.index] = { cells: Array.from({ length: partner.size }, (_, col) => row * boardLength + first.size + 1 + col) };
     }
     row += 2;
   }

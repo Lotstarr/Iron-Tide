@@ -109,3 +109,6 @@ Run `GAME_URL=<public-url> node tests/solo.mjs` for live computer turn and resto
 ## GitHub publishing
 
 Cloudflare Workers Builds is connected to this repository. Updates pushed to `main` build and deploy Iron Tide automatically. Production uses `npm run build:cloudflare`, followed by database migrations and deployment using the generated Worker configuration.
+
+## Compact free-for-all
+New four-player free-for-all rooms use 5 × 5 boards (A–E, 1–5) and a fixed three-ship fleet of lengths 3, 2, 2. The one-square gap, hit streak, shared damage, elimination, sunk-ship clearance and unanimous rematch rules remain. Board size is stored per room; existing rooms without the field retain their 10 × 10 layout. Duels, solo and teams remain 10 × 10 with their existing fleet options.

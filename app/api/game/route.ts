@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { act, makePlayer, view, recordEvent, randomFleet, roomFleet, advanceBot, GameError, fleetFromQuantities, CLASSIC_FLEET, type Game } from '@/lib/game';
+import { act, makePlayer, view, recordEvent, randomFleet, roomFleet, advanceBot, GameError, fleetFromQuantities, CLASSIC_FLEET, FFA_FLEET, type Game } from '@/lib/game';
 
 function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       const name = nameOf(data.name); const token = crypto.randomUUID() + crypto.randomUUID(); const secret = await hash(token);
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = roomCode();
-        const game: Game = { code, capacity: data.capacity ?? 2, mode: data.mode ?? (data.capacity === 4 ? 'ffa' : 'duel'), fleet: data.quantities === undefined ? CLASSIC_FLEET : fleetFromQuantities(data.quantities), players: [{ ...makePlayer(name, secret), lastSeen: Date.now(), team: 0 }], phase: 'placement', turn: 0, winner: null, round: 1, lastMove: 'Waiting for a second captain.' };
+        const game: Game = { code, capacity: data.capacity ?? 2, mode: data.mode ?? (data.capacity === 4 ? 'ffa' : 'duel'), boardSize: (data.mode === 'ffa' || (!data.mode && data.capacity === 4)) ? 5 : 10, fleet: (data.mode === 'ffa' || (!data.mode && data.capacity === 4)) ? FFA_FLEET : data.quantities === undefined ? CLASSIC_FLEET : fleetFromQuantities(data.quantities), players: [{ ...makePlayer(name, secret), lastSeen: Date.now(), team: 0 }], phase: 'placement', turn: 0, winner: null, round: 1, lastMove: 'Waiting for a second captain.' };
         if (game.mode === 'solo') game.players.push({ ...makePlayer(data.difficulty === 'tactical' ? 'Admiral Iron · Tactical' : 'Cadet Tide · Easy', crypto.randomUUID()), bot: data.difficulty === 'tactical' ? 'tactical' : 'easy', ready: true, ships: randomFleet(roomFleet(game)), lastSeen: Date.now() });
         recordEvent(game, 'setup', game.mode === 'solo' ? `${name} started solo practice.` : `${name} opened the room.`);
         const result = await db.prepare('INSERT OR IGNORE INTO rooms (code, state, revision, updated_at) VALUES (?, ?, 0, ?)').bind(code, JSON.stringify(game), Date.now()).run();
