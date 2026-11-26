@@ -118,3 +118,6 @@ During battle and results, free-for-all displays one contiguous field with four 
 
 ## Three-player free-for-all
 Choose 3 or 4 seats when creating a free-for-all room. Three-seat rooms start when all three fleets lock. In a four-seat room, the host can also choose Start with 3 players after three captains join and lock; this closes the fourth seat and keeps three-player rematches. The three-player field uses three adjacent color-coded 5×5 areas without an empty fourth quadrant.
+
+## Shot animation positions
+Shared board shots are grouped by shooter, not chronological order. Board effects compare the current set of shot cells with the previous snapshot and animate only new cells on that board. Multiple arrivals between polls animate their own squares; restored shots do not replay on initial mount. Regression coverage includes captain 1 firing before captain 0 at the same fleet in both three- and four-player rooms. Browser verification cycled three captains and confirmed only the new A2 hit animated, instead of an older E5 shot.

@@ -60,17 +60,19 @@ function Board({ compact = false, size = 10, ships, shots, boatTypes = CLASSIC_F
   onCell?: (cell: number) => void; onHover?: (cell: number | null) => void; disabled?: boolean;
 }) {
   const occupied = new Set(ships.flatMap(ship => ship.cells));
-  const shotCount = shots.length;
-  const lastShotCell = shots.at(-1)?.cell ?? null;
-  const previousShots = useRef(shotCount);
-  const [recentCell, setRecentCell] = useState<number | null>(null);
+  // Public shots are grouped by shooter, so array order is not time order.
+  const shotKey = shots.map(shot => shot.cell).sort((a, b) => a - b).join(',');
+  const previousCells = useRef(new Set(shots.map(shot => shot.cell)));
+  const [recentCells, setRecentCells] = useState<number[]>([]);
   useEffect(() => {
-    if (shotCount > previousShots.current) setRecentCell(lastShotCell);
-    else if (shotCount < previousShots.current) setRecentCell(null);
-    previousShots.current = shotCount;
-    const timer = setTimeout(() => setRecentCell(null), 1600);
+    const cells = shotKey === '' ? [] : shotKey.split(',').map(Number);
+    const added = cells.filter(cell => !previousCells.current.has(cell));
+    previousCells.current = new Set(cells);
+    setRecentCells(added);
+    if (!added.length) return;
+    const timer = setTimeout(() => setRecentCells([]), 1600);
     return () => clearTimeout(timer);
-  }, [shotCount, lastShotCell]);
+  }, [shotKey]);
   const previewVertical = preview.length > 1 && preview[1] - preview[0] === size;
   const canDrawPreview = preview.length > 1 && preview.every(cell => cell >= 0 && cell < size * size && (previewVertical || Math.floor(cell / size) === Math.floor(preview[0] / size)));
   return <div className={`board ${compact ? 'quadrant-board' : ''} ${enemy ? 'enemy-board' : ''} ${active ? 'active-board' : ''}`} style={{ '--board-size': size } as CSSProperties} onMouseLeave={() => onHover?.(null)}>
@@ -80,10 +82,10 @@ function Board({ compact = false, size = 10, ships, shots, boatTypes = CLASSIC_F
       {Array.from({ length: size }, (_, col) => {
         const cell = row * size + col; const shot = shots.find(s => s.cell === cell);
         const status = shot ? shot.hit ? 'hit' : 'miss' : cleared.includes(cell) ? 'cleared' : occupied.has(cell) ? 'vessel' : '';
-        return <button key={cell} className={`square ${status} ${recentCell === cell ? `recent-${status}` : ''} ${preview.includes(cell) ? invalid ? 'invalid-preview' : 'preview' : ''}`}
+        return <button key={cell} className={`square ${status} ${recentCells.includes(cell) ? `recent-${status}` : ''} ${preview.includes(cell) ? invalid ? 'invalid-preview' : 'preview' : ''}`}
           aria-label={`${enemy ? 'Target' : 'Fleet'} ${coordinate(cell, size)}${status ? `, ${status === 'vessel' ? 'ship' : status}` : ''}`}
           disabled={disabled || !onCell || ((!!shot || cleared.includes(cell)) && enemy)} onClick={() => onCell?.(cell)} onMouseEnter={() => onHover?.(cell)} onFocus={() => onHover?.(cell)}>
-          {recentCell === cell && <span className={`shot-effect ${shot?.hit ? 'explosion' : 'splash'}`} aria-hidden="true"><i/><i/><i/><i/></span>}
+          {recentCells.includes(cell) && <span className={`shot-effect ${shot?.hit ? 'explosion' : 'splash'}`} aria-hidden="true"><i/><i/><i/><i/></span>}
           {shot ? shot.hit ? <span className="hit-mark"><b>×</b><small>HIT</small></span> : <span className="miss-mark"/> : cleared.includes(cell) ? <span className="cleared-mark" aria-hidden="true">·</span> : null}
         </button>;
       })}
@@ -93,7 +95,7 @@ function Board({ compact = false, size = 10, ships, shots, boatTypes = CLASSIC_F
       const cells = [...ship.cells].sort((a, b) => a - b);
       const vertical = cells[1] - cells[0] === size;
       const sunk = cells.every(cell => shots.some(shot => shot.cell === cell && shot.hit));
-      return <div key={i} className={`board-boat ${sunk ? 'boat-sunk' : cells.some(cell => shots.some(shot => shot.cell === cell && shot.hit)) ? 'boat-damaged' : ''} ${sunk && recentCell !== null && cells.includes(recentCell) ? 'just-sunk' : ''}`} style={{ gridColumn: `${cells[0] % size + 1} / span ${vertical ? 1 : cells.length}`, gridRow: `${Math.floor(cells[0] / size) + 1} / span ${vertical ? cells.length : 1}` }}><ShipDrawing size={cells.length} vertical={vertical} kind={boatTypes[i]?.kind ?? i}/></div>;
+      return <div key={i} className={`board-boat ${sunk ? 'boat-sunk' : cells.some(cell => shots.some(shot => shot.cell === cell && shot.hit)) ? 'boat-damaged' : ''} ${sunk && recentCells.some(cell => cells.includes(cell)) ? 'just-sunk' : ''}`} style={{ gridColumn: `${cells[0] % size + 1} / span ${vertical ? 1 : cells.length}`, gridRow: `${Math.floor(cells[0] / size) + 1} / span ${vertical ? cells.length : 1}` }}><ShipDrawing size={cells.length} vertical={vertical} kind={boatTypes[i]?.kind ?? i}/></div>;
     })}
     {canDrawPreview && <div className={`board-boat boat-preview ${invalid ? 'boat-preview-invalid' : ''}`} style={{ gridColumn: `${preview[0] % size + 1} / span ${previewVertical ? 1 : preview.length}`, gridRow: `${Math.floor(preview[0] / size) + 1} / span ${previewVertical ? preview.length : 1}` }}><ShipDrawing size={preview.length} vertical={previewVertical} kind={previewKind}/></div>}
     </div>

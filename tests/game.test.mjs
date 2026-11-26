@@ -201,3 +201,14 @@ void test('host can start with three locked fleets, enforcing mode, phase and re
  act(g,0,'rematch',{});act(g,1,'rematch',{});assert.equal(g.phase,'finished');act(g,2,'rematch',{});assert.equal(g.phase,'placement');assert.equal(g.capacity,3);
  for(let i=0;i<3;i++)act(g,i,'ready',{ships});assert.equal(g.phase,'battle');assert.equal(g.turn,1);
 });
+void test('shared boards preserve exact shot positions when shooter order differs from time order',async()=>{
+ const {FFA_FLEET}=await import('../lib/game.ts');
+ for(const count of [3,4]){
+ const g={...game(),capacity:count,mode:'ffa',boardSize:5,fleet:FFA_FLEET,players:Array.from({length:count},(_,i)=>makePlayer('P'+i,'s'+i))};const ships=[{cells:[0,1,2]},{cells:[10,11]},{cells:[20,21]}];for(let i=0;i<count;i++)act(g,i,'ready',{ships});
+ // Captain 1 shoots, then captain 0 shoots the same target later.
+ g.turn=1;act(g,1,'fire',{cell:24,targetPlayer:2});const earlier=view(g,0,0).boards[2].shots;
+ g.turn=0;act(g,0,'fire',{cell:4,targetPlayer:2});
+ for(let viewer=0;viewer<count;viewer++){const v=view(g,viewer,1);assert.deepEqual(v.boards[2].shots.map(s=>s.cell).sort((a,b)=>a-b),[4,24]);assert.ok(v.boards.every((b,i)=>i===2||b.shots.length===0));const added=v.boards[2].shots.filter(s=>!earlier.some(old=>old.cell===s.cell));assert.deepEqual(added.map(s=>s.cell),[4]);assert.equal(v.lastShot.cell,4);assert.equal(v.lastShot.target,2);}
+ assert.equal(view(g,0,1).boards[2].shots.at(-1).cell,24); // Deliberately not the newest shot.
+ }
+});
