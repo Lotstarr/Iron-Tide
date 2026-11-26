@@ -112,3 +112,6 @@ Cloudflare Workers Builds is connected to this repository. Updates pushed to `ma
 
 ## Compact free-for-all
 New four-player free-for-all rooms use 5 × 5 boards (A–E, 1–5) and a fixed three-ship fleet of lengths 3, 2, 2. The one-square gap, hit streak, shared damage, elimination, sunk-ship clearance and unanimous rematch rules remain. Board size is stored per room; existing rooms without the field retain their 10 × 10 layout. Duels, solo and teams remain 10 × 10 with their existing fleet options.
+
+## Free-for-all field view
+During battle and results, free-for-all displays the home board plus all three enemy boards in a two-by-two grid. Click an enemy square to select both that fleet and coordinate; confirm with its named fire button. Eliminated fleets remain visible but cannot be targeted. Hidden ships stay concealed until sunk or the battle ends. Team, duel and placement screens retain their existing layout.
